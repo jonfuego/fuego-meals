@@ -114,6 +114,12 @@ h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font
 .item .for{display:block;font-size:.8rem;color:var(--muted);font-weight:400}
 .item .pr{text-align:right;white-space:nowrap}
 .item .deal{display:block;font-size:.75rem;color:var(--muted)}
+.item .alt{display:block;font-size:.78rem;color:var(--muted);font-weight:400}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer;min-height:40px;margin-bottom:10px}
+.toggle input{width:20px;height:20px;accent-color:var(--green)}
+.swap-note{background:var(--green-soft);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.88rem}
+.swap-note p{margin:0}
+.swap-note p+p{margin-top:4px}
 .item.done .nm,.item.done .pr{text-decoration:line-through;opacity:.5}
 .item.opt .nm::after{content:" (optional)";font-weight:400;color:var(--muted)}
 .pantry{background:var(--surface-2);border-radius:14px;padding:14px 16px;margin-top:4px}
@@ -164,6 +170,8 @@ h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font
           <button class="tool" id="clear">Uncheck all</button>
         </div>
       </div>
+      <label class="toggle" id="fewer-wrap"><input type="checkbox" id="fewer"> Fewer stops: fold small stores into ones you’re already visiting</label>
+      <div id="swap-note"></div>
       <div id="list-body"></div>
     </section>
 
@@ -182,154 +190,179 @@ h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font
 
 <script>
 /* ==== DATA:START (the only block that changes each week) ==== */
-const WEEK = "2026-10-21";            // ad start date (Wednesday), also the saved-state key
-const WEEK_LABEL = "Week of Oct 21–27";
-const LEDE_INTRO = "Seven low-carb dinners built from this week’s Vons, Ralphs, Stater Bros. and Sprouts ads.";
+const WEEK = "2026-11-18";            // ad start date (Wednesday), also the saved-state key
+const WEEK_LABEL = "Week of Nov 18–26";
+const LEDE_INTRO = "Seven low-carb dinners built from this week’s Vons, Ralphs, Stater Bros. and Sprouts ads. Thanksgiving week, so the ads run through Thursday the 26th.";
 const FOOT_NOTES = [
-  "Sale prices come from each store’s Oct 21–27 weekly ad. Vons prices assume club card pricing. Items marked ~ aren’t on sale and are estimates. Prices and stock vary by location.",
-  "Sprouts didn’t beat the other three on anything these meals need this week. Its best protein deal was wild mahi mahi at $8.99/lb.",
+  "Sale prices come from each store’s Nov 18–26 weekly ad. Vons prices assume club card pricing. Items marked ~ aren’t on sale and are estimates, including the “Also at” alternate prices. Prices and stock vary by location.",
+  "Ralphs had no lean protein worth the trip this week (Simple Truth chicken breast is $5.99/lb), so nothing here needs Ralphs. Its Kroger cage-free eggs at $1.49 are a fine swap if you’re there anyway.",
+  "Sprouts only wins on organic Brussels sprouts ($2.98/lb bag); with “Fewer stops” on they fold into Stater Bros. The Sprouts ad was read from its list of featured deals only.",
+  "Stater’s Jennie-O turkey breast is priced per lb; the cost here assumes a ~6 lb breast. One breast covers both turkey dinners.",
   "Protein and net-carb numbers are rough per-serving estimates."
 ];
 const MAX = 4;
+const SWAP_LIMIT = 3.00;              // "Fewer stops": drop a store when its items cost at most this much extra elsewhere
 
 const STORES = {
-  vons:   { name: "Vons",         color: "var(--vons)",   note: "Club card prices." },
-  ralphs: { name: "Ralphs",       color: "var(--ralphs)", note: "" },
-  stater: { name: "Stater Bros.", color: "var(--stater)", note: "" },
-  any:    { name: "Any store",    color: "var(--any)",    note: "Not on sale anywhere this week; grab these wherever you stop." }
+  vons:    { name: "Vons",         color: "var(--vons)",   note: "Club card prices." },
+  ralphs:  { name: "Ralphs",       color: "var(--ralphs)", note: "" },
+  stater:  { name: "Stater Bros.", color: "var(--stater)", note: "" },
+  sprouts: { name: "Sprouts",      color: "#4E8A2E",       note: "" },
+  any:     { name: "Any store",    color: "var(--any)",    note: "Not on sale anywhere this week; grab these wherever you stop." }
 };
-const STORE_ORDER = ["vons", "ralphs", "stater", "any"];
+const STORE_ORDER = ["vons", "ralphs", "stater", "sprouts", "any"];
 const SECTIONS = ["Produce", "Meat & seafood", "Dairy", "Frozen", "Pantry"];
 
 // unit: "lb" (price per lb, qty in lb) or "ea" (price each, fractional use rounds up)
+// store/price/deal is the cheapest source. Optional alts: [{ store, price, deal | est: true, name? }] lists the same
+// item at other stores (name only if the product differs, e.g. a store brand). The list uses alts for "Fewer stops".
 const ITEMS = {
-  vons_thighs:   { name: "Signature SELECT chicken thighs, bone-in", store: "vons", sec: "Meat & seafood", unit: "lb", price: 0.99, deal: "$0.99/lb" },
-  vons_shrimp:   { name: "Waterfront Bistro raw shrimp, peeled & deveined, 31–40 ct", store: "vons", sec: "Meat & seafood", unit: "lb", price: 5.00, deal: "$5.00/lb" },
-  vons_turkey:   { name: "Butterball ground turkey, 48 oz", store: "vons", sec: "Meat & seafood", unit: "ea", price: 8.97, deal: "$2.99/lb" },
-  vons_chops:    { name: "Pork loin end chops, bone-in", store: "vons", sec: "Meat & seafood", unit: "lb", price: 1.99, deal: "$1.99/lb" },
-  vons_onion:    { name: "Brown or white onions", store: "vons", sec: "Produce", unit: "lb", price: 0.99, deal: "$0.99/lb" },
-  vons_roastveg: { name: "PictSweet Farms vegetables for roasting, 11–18 oz", store: "vons", sec: "Frozen", unit: "ea", price: 1.99, deal: "$1.99 ea" },
-  vons_broc:     { name: "PictSweet Steam’ables broccoli, 10 oz", store: "vons", sec: "Frozen", unit: "ea", price: 1.49, deal: "$1.49 ea" },
-  vons_gb:       { name: "PictSweet Steam’ables green beans, 10 oz", store: "vons", sec: "Frozen", unit: "ea", price: 1.49, deal: "$1.49 ea" },
-  vons_cauli:    { name: "PictSweet Steam’ables cauliflower, 10 oz", store: "vons", sec: "Frozen", unit: "ea", price: 1.49, deal: "$1.49 ea" },
-  vons_cheese:   { name: "Tillamook shredded cheese, 6–10 oz", store: "vons", sec: "Dairy", unit: "ea", price: 2.50, deal: "2 for $5" },
-  vons_tort:     { name: "Mission Net Zero Carb tortillas, 8 ct", store: "vons", sec: "Pantry", unit: "ea", price: 4.99, deal: "$4.99" },
-  ralphs_squash: { name: "Spaghetti squash, about 3½ lb", store: "ralphs", sec: "Produce", unit: "lb", price: 1.79, deal: "$1.79/lb" },
-  ralphs_sauce:  { name: "Bertolli pasta sauce, 24 oz", store: "ralphs", sec: "Pantry", unit: "ea", price: 1.99, deal: "$1.99" },
-  ralphs_parm:   { name: "Kroger shredded Parmesan, 6–8 oz", store: "ralphs", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99" },
-  ralphs_steak:  { name: "Kroger beef shaved steak", store: "ralphs", sec: "Meat & seafood", unit: "ea", price: 5.00, deal: "2 for $10" },
-  stater_pep:    { name: "Mixed bell peppers, bagged", store: "stater", sec: "Produce", unit: "ea", price: 4.99, deal: "$4.99" },
-  stater_salad:  { name: "Stater Bros. salad blend", store: "stater", sec: "Produce", unit: "ea", price: 1.99, deal: "$1.99" },
-  stater_avo:    { name: "Medium Hass avocados", store: "stater", sec: "Produce", unit: "ea", price: 0.99, deal: "99¢ ea" },
-  stater_rotel:  { name: "Rotel diced tomatoes, 10 oz", store: "stater", sec: "Pantry", unit: "ea", price: 1.25, deal: "$1.25" },
-  stater_fish:   { name: "Tilapia or swai fillets", store: "stater", sec: "Meat & seafood", unit: "lb", price: 4.99, deal: "$4.99/lb" },
+  vons_shrimp:   { name: "Jumbo raw shrimp, 16–20 ct", store: "vons", sec: "Meat & seafood", unit: "lb", price: 6.99, deal: "$6.99/lb",
+                   alts: [{ store: "stater", price: 9.99, est: true }, { store: "ralphs", price: 9.99, est: true }] },
+  vons_tritip:   { name: "USDA Choice tri-tip roast, untrimmed", store: "vons", sec: "Meat & seafood", unit: "lb", price: 4.99, deal: "$4.99/lb",
+                   alts: [{ store: "stater", name: "Boneless top round London broil", price: 6.99, deal: "$6.99/lb" }] },
+  vons_eggs:     { name: "Lucerne cage-free large eggs, 18 ct", store: "vons", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99",
+                   alts: [{ store: "ralphs", name: "Kroger cage-free eggs, 12 ct", price: 1.49, deal: "$1.49" }, { store: "stater", price: 4.49, est: true }] },
+  vons_mozz:     { name: "Mozzarella, shredded, 8 oz", store: "vons", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99",
+                   alts: [{ store: "stater", name: "Sargento shredded cheese, 6–8 oz", price: 2.99, deal: "$2.99" }] },
+  vons_zuke:     { name: "Italian squash (zucchini)", store: "vons", sec: "Produce", unit: "lb", price: 1.79, deal: "$1.79/lb",
+                   alts: [{ store: "stater", price: 1.99, est: true }] },
+  vons_onion:    { name: "Signature SELECT brown onions, 2 lb bag", store: "vons", sec: "Produce", unit: "ea", price: 0.99, deal: "$0.99",
+                   alts: [{ store: "stater", name: "Yellow onions, ~2 lb", price: 1.98, deal: "99¢/lb" }] },
+  vons_salsa:    { name: "Amor salsa, 14 oz", store: "vons", sec: "Produce", unit: "ea", price: 1.99, deal: "$1.99" },
+  vons_broc:     { name: "Green Giant or Birds Eye box broccoli, frozen", store: "vons", sec: "Frozen", unit: "ea", price: 0.79, deal: "79¢ ea" },
+  vons_gb:       { name: "Green Giant or Birds Eye box green beans, frozen", store: "vons", sec: "Frozen", unit: "ea", price: 0.79, deal: "79¢ ea",
+                   alts: [{ store: "stater", name: "Stater Bros. canned green beans", price: 0.89, deal: "89¢" }] },
+  vons_spinach:  { name: "Green Giant or Birds Eye box chopped spinach, frozen", store: "vons", sec: "Frozen", unit: "ea", price: 0.79, deal: "79¢ ea" },
+  vons_caulirice:{ name: "Birds Eye Steamfresh riced cauliflower, 10 oz", store: "vons", sec: "Frozen", unit: "ea", price: 2.00, deal: "2 for $4",
+                   alts: [{ store: "stater", price: 2.99, est: true }] },
+  vons_caulimash:{ name: "Birds Eye Steamfresh mashed cauliflower, 12 oz", store: "vons", sec: "Frozen", unit: "ea", price: 2.00, deal: "2 for $4",
+                   alts: [{ store: "stater", price: 3.49, est: true }] },
+  vons_broth:    { name: "Signature SELECT chicken broth, 32 oz", store: "vons", sec: "Pantry", unit: "ea", price: 1.99, deal: "$1.99",
+                   alts: [{ store: "stater", name: "Stater Bros. broth, 32 oz", price: 1.99, deal: "$1.99" }, { store: "ralphs", name: "Swanson chicken broth, 32 oz", price: 2.00, deal: "2 for $4" }] },
+  vons_rotel:    { name: "RO-TEL diced tomatoes, 10 oz", store: "vons", sec: "Pantry", unit: "ea", price: 1.29, deal: "$1.29",
+                   alts: [{ store: "ralphs", price: 1.33, deal: "3 for $4" }, { store: "stater", price: 1.49, est: true }] },
+  stater_salmon: { name: "Coho salmon fillets, skinless", store: "stater", sec: "Meat & seafood", unit: "lb", price: 9.99, deal: "$9.99/lb",
+                   alts: [{ store: "vons", name: "Atlantic salmon fillets", price: 11.99, est: true }] },
+  stater_turkey: { name: "Jennie-O bone-in turkey breast, ~6 lb", store: "stater", sec: "Meat & seafood", unit: "ea", price: 11.94, deal: "$1.99/lb" },
+  stater_celery: { name: "Celery", store: "stater", sec: "Produce", unit: "ea", price: 1.99, deal: "$1.99",
+                   alts: [{ store: "vons", price: 2.49, est: true }] },
+  stater_salad:  { name: "Stater Bros. salad blend", store: "stater", sec: "Produce", unit: "ea", price: 2.49, deal: "2 for $4.98",
+                   alts: [{ store: "vons", name: "Signature SELECT salad blend", price: 3.49, est: true }] },
+  sprouts_brus:  { name: "Organic Brussels sprouts, 1 lb bag", store: "sprouts", sec: "Produce", unit: "ea", price: 2.98, deal: "$2.98",
+                   alts: [{ store: "stater", name: "Brussels sprouts, 1 lb", price: 3.49, est: true }, { store: "vons", name: "Brussels sprouts, 1 lb", price: 3.99, est: true }] },
+  any_pep:       { name: "Bell peppers, 3-pack", store: "any", sec: "Produce", unit: "ea", price: 3.99, est: true },
   any_lemon:     { name: "Lemons", store: "any", sec: "Produce", unit: "ea", price: 0.75, est: true },
   any_lime:      { name: "Limes", store: "any", sec: "Produce", unit: "ea", price: 0.50, est: true },
-  any_caulirice: { name: "Frozen riced cauliflower, 12 oz", store: "any", sec: "Frozen", unit: "ea", price: 2.99, est: true },
+  any_cottage:   { name: "Low-fat cottage cheese, 16 oz", store: "any", sec: "Dairy", unit: "ea", price: 3.49, est: true },
   // add-ons
-  add_cottage:   { name: "Lucerne cottage cheese, 24 oz", store: "vons", sec: "Dairy", unit: "ea", price: 3.99, deal: "$3.99" },
-  add_yogurt:    { name: "Dannon Greek yogurt, 32 oz", store: "vons", sec: "Dairy", unit: "ea", price: 4.99, deal: "$4.99" },
-  add_tuna:      { name: "StarKist chunk light tuna, 5 oz cans", store: "vons", sec: "Pantry", unit: "ea", price: 0.99, deal: "99¢ ea" },
-  add_shakes:    { name: "Premier Protein shakes, 12 ct", store: "vons", sec: "Pantry", unit: "ea", price: 19.99, deal: "$19.99" }
+  add_fage:      { name: "Fage Greek yogurt, 5.3 oz cups", store: "vons", sec: "Dairy", unit: "ea", price: 1.29, deal: "$1.29" },
+  add_twogood:   { name: "Two Good Greek yogurt, 4 ct", store: "vons", sec: "Dairy", unit: "ea", price: 3.99, deal: "$3.99" },
+  add_tuna:      { name: "Chicken of the Sea chunk light tuna, 5 oz", store: "vons", sec: "Pantry", unit: "ea", price: 0.99, deal: "99¢ ea" },
+  add_eggs:      { name: "Extra 18 ct eggs for hard-boiling", store: "vons", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99" }
 };
 
 const ADDONS = [
-  { id: "add_cottage", qty: 1 },
-  { id: "add_yogurt", qty: 1 },
+  { id: "add_fage", qty: 4 },
+  { id: "add_twogood", qty: 1 },
   { id: "add_tuna", qty: 4 },
-  { id: "add_shakes", qty: 1 }
+  { id: "add_eggs", qty: 1 }
 ];
 
 const MEALS = [
   {
-    id: "chicken", name: "Sheet-pan lemon garlic chicken thighs",
-    blurb: "One pan, mostly hands-off. Skinless thighs and roasted vegetables with lemon and oregano.",
-    time: "45 min", protein: "~38 g", carbs: "~10 g",
-    items: [["vons_thighs", 4], ["vons_roastveg", 2], ["vons_onion", 1], ["any_lemon", 2]],
-    pantry: ["Olive oil", "Garlic powder", "Dried oregano"],
+    id: "shrimpzuke", name: "Garlic-lemon shrimp & zucchini",
+    blurb: "Big jumbo shrimp on sale. Ten minutes in one skillet, served over cauliflower rice.",
+    time: "20 min", protein: "~36 g", carbs: "~9 g",
+    items: [["vons_shrimp", 1.5], ["vons_zuke", 1.5], ["vons_caulirice", 2], ["any_lemon", 2]],
+    pantry: ["Olive oil", "Fresh garlic", "Red pepper flakes", "Butter"],
+    note: "Buy 3 lb of shrimp to cover this and the fajita bowls.",
     steps: [
-      "Heat oven to 425°F. Pull the skin off the thighs.",
-      "Toss thighs, onion wedges and the frozen roasting vegetables with 2 tbsp olive oil, zest of 1 lemon, 2 tsp garlic powder, 1 tsp oregano, salt and pepper.",
-      "Spread on a sheet pan (use two if crowded). Roast 35–40 min, until the chicken reaches 175°F.",
-      "Squeeze the lemons over everything before serving."
+      "Thaw the shrimp under cold running water if frozen, peel, and pat dry. Cut the zucchini into half-moons.",
+      "Heat 1 tbsp oil in a large skillet over medium-high. Cook the zucchini 4–5 min until browned at the edges; move to a plate.",
+      "Add 1 tbsp butter, 4 minced garlic cloves and a pinch of pepper flakes, then the shrimp. Cook 2 min per side until pink.",
+      "Return the zucchini, squeeze in both lemons, and serve over the microwaved cauliflower rice."
     ]
   },
   {
-    id: "shrimp", name: "Garlic shrimp & broccoli stir-fry",
-    blurb: "Fastest meal of the week. Served over cauliflower rice instead of white rice.",
-    time: "20 min", protein: "~35 g", carbs: "~10 g",
-    items: [["vons_shrimp", 2], ["vons_broc", 2], ["any_caulirice", 2]],
-    pantry: ["Soy sauce", "Fresh garlic", "Ground ginger", "Olive oil", "Red pepper flakes"],
+    id: "shrimpfajita", name: "Sheet-pan shrimp fajita bowls",
+    blurb: "Peppers and onions roast first, shrimp goes on for the last 8 minutes. Salsa and lime on top.",
+    time: "30 min", protein: "~35 g", carbs: "~12 g",
+    items: [["vons_shrimp", 1.5], ["any_pep", 1], ["vons_onion", 0.5], ["vons_caulirice", 2], ["vons_salsa", 1], ["any_lime", 2]],
+    pantry: ["Olive oil", "Chili powder", "Ground cumin", "Garlic powder"],
+    note: "Uses the second half of the 3 lb of shrimp.",
     steps: [
-      "If frozen, thaw the shrimp in a colander under cold running water, about 5 min. Pat dry.",
-      "Microwave the broccoli and cauliflower rice per the bag directions.",
-      "Heat 1 tbsp oil over high heat. Add shrimp, 3 minced garlic cloves and 1 tsp ginger; cook 2 min per side.",
-      "Add the broccoli and 3 tbsp soy sauce and toss for 1 min. Serve over cauliflower rice with red pepper flakes if you like."
+      "Heat oven to 425°F. Slice the peppers and 1 onion into strips, toss with 1 tbsp oil and salt, and roast 15 min.",
+      "Toss the shrimp with 1 tbsp oil, 2 tsp chili powder, 1 tsp cumin, 1 tsp garlic powder and salt.",
+      "Add the shrimp to the pan and roast 7–8 min more, until pink and curled.",
+      "Serve over cauliflower rice with salsa and a squeeze of lime."
     ]
   },
   {
-    id: "tacos", name: "Turkey taco bowls",
-    blurb: "Seasoned ground turkey over greens with avocado and cheese. Tortillas optional.",
-    time: "20 min", protein: "~34 g", carbs: "~8 g",
-    items: [["vons_turkey", 0.5], ["stater_salad", 2], ["stater_avo", 2], ["stater_rotel", 1], ["vons_cheese", 1], ["vons_tort", 1, true]],
-    pantry: ["Chili powder", "Ground cumin", "Garlic powder"],
-    note: "Uses half the 48 oz turkey pack. The other half covers the bolognese, or freeze it.",
+    id: "tritip", name: "Sheet-pan tri-tip with broccoli & cauliflower mash",
+    blurb: "Tri-tip at $4.99/lb roasts in about 30 minutes. Trim the fat cap and slice thin across the grain.",
+    time: "45 min", protein: "~40 g", carbs: "~9 g",
+    items: [["vons_tritip", 2.5], ["vons_broc", 3], ["vons_onion", 0.5], ["vons_caulimash", 2]],
+    pantry: ["Olive oil", "Garlic powder", "Smoked paprika", "Black pepper"],
     steps: [
-      "Brown 1½ lb ground turkey in a large skillet over medium-high, about 8 min.",
-      "Stir in 1 tbsp chili powder, 1 tsp cumin, 1 tsp garlic powder and the Rotel with its juice. Simmer 5 min.",
-      "Build bowls: salad blend, turkey, sliced avocado, shredded cheese. Wrap in a zero-carb tortilla if you prefer."
+      "Heat oven to 425°F. Trim the fat cap off the tri-tip and rub with 1 tbsp oil, 2 tsp garlic powder, 1 tsp smoked paprika, 1½ tsp salt and pepper.",
+      "Roast on a sheet pan 15 min. Add the frozen broccoli and onion wedges tossed with oil and salt around it.",
+      "Roast 15–20 min more, until the center of the beef reads 130°F. Rest 10 min while you microwave the cauliflower mash.",
+      "Slice the tri-tip thin across the grain and serve with the broccoli and mash."
     ]
   },
   {
-    id: "bolognese", name: "Turkey bolognese over spaghetti squash",
-    blurb: "Comfort food without the pasta. The squash cooks in the microwave while the sauce simmers.",
-    time: "30 min", protein: "~32 g", carbs: "~16 g",
-    items: [["vons_turkey", 0.5], ["ralphs_squash", 3.5], ["ralphs_sauce", 1], ["vons_onion", 0.5], ["ralphs_parm", 1]],
-    pantry: ["Italian seasoning", "Fresh garlic"],
-    note: "Uses half the 48 oz turkey pack. The other half covers the taco bowls, or freeze it.",
+    id: "salmon", name: "Lemon-garlic salmon with roasted Brussels sprouts",
+    blurb: "Coho salmon is lean and mild. Sprouts roast first, salmon joins the same pan.",
+    time: "30 min", protein: "~38 g", carbs: "~9 g",
+    items: [["stater_salmon", 2], ["sprouts_brus", 2], ["any_lemon", 2]],
+    pantry: ["Olive oil", "Fresh garlic", "Dried dill or parsley"],
     steps: [
-      "Halve the squash lengthwise and scoop out the seeds. Microwave cut-side down in a dish with ½ inch of water for 12–15 min, until a fork slides in easily.",
-      "Meanwhile, brown 1½ lb ground turkey with ½ diced onion and 2 cloves garlic, about 8 min.",
-      "Add the sauce and 1 tsp Italian seasoning. Simmer 10 min.",
-      "Scrape the squash into strands with a fork. Top with sauce and Parmesan."
+      "Heat oven to 425°F. Halve the Brussels sprouts, toss with 1 tbsp oil and salt, and roast 12 min.",
+      "Push them to the edges. Lay the salmon in the middle, brush with 1 tbsp oil mixed with 2 minced garlic cloves, salt, pepper and 1 tsp dill.",
+      "Top with lemon slices and roast 10–12 min, until the salmon flakes easily.",
+      "Squeeze the second lemon over everything."
     ]
   },
   {
-    id: "fajitas", name: "Shaved steak fajita bowls",
-    blurb: "Thin-shaved beef cooks in about 3 minutes. Peppers, onions, avocado and lime over greens.",
-    time: "20 min", protein: "~34 g", carbs: "~10 g",
-    items: [["ralphs_steak", 2], ["stater_pep", 1], ["vons_onion", 1], ["stater_avo", 2], ["any_lime", 2], ["stater_salad", 1]],
-    pantry: ["Chili powder", "Ground cumin", "Olive oil"],
+    id: "turkeyroast", name: "Herb roast turkey breast with green beans & cauli mash",
+    blurb: "A weekend roast, mostly hands-off. Turkey breast is $1.99/lb, and the leftovers make the soup.",
+    time: "1 hr 45 min (weekend)", protein: "~45 g", carbs: "~8 g",
+    items: [["stater_turkey", 0.5], ["vons_gb", 3], ["vons_caulimash", 2]],
+    pantry: ["Olive oil", "Garlic powder", "Dried thyme or poultry seasoning", "Paprika"],
+    note: "Roast the whole ~6 lb breast; half covers this dinner, half goes in the soup. Thaw it in the fridge 2 days ahead if frozen.",
     steps: [
-      "Slice the peppers and onion into strips.",
-      "Sear them in 1 tbsp oil over high heat for 5–6 min, until charred at the edges. Move to a plate.",
-      "In the same pan, cook the shaved steak with 2 tsp chili powder, 1 tsp cumin and salt for 3–4 min.",
-      "Build bowls: greens, steak, peppers and onions, sliced avocado, a squeeze of lime."
+      "Heat oven to 375°F. Pat the breast dry, rub with 1 tbsp oil, 2 tsp poultry seasoning, 1 tsp garlic powder, 1 tsp paprika and 2 tsp salt.",
+      "Roast skin-side up on a rack or sheet pan 1¼–1½ hr, until the thickest part reads 160°F. Rest 15 min.",
+      "Microwave the green beans and cauliflower mash per the box directions.",
+      "Pull off the skin, slice half the breast for dinner, and refrigerate the rest for the soup."
     ]
   },
   {
-    id: "pork", name: "Dijon pork chops with green beans & cauliflower mash",
-    blurb: "The cheapest meal on the list. Seared chops with a microwave mash and green beans.",
-    time: "25 min", protein: "~36 g", carbs: "~8 g",
-    items: [["vons_chops", 2.5], ["vons_gb", 2], ["vons_cauli", 2]],
-    pantry: ["Dijon mustard", "Garlic powder", "Paprika", "Butter", "Olive oil"],
+    id: "turkeysoup", name: "Leftover turkey & vegetable soup",
+    blurb: "Uses the other half of the roast. Celery, zucchini, tomatoes and spinach in broth, done in 25 minutes.",
+    time: "25 min", protein: "~42 g", carbs: "~10 g",
+    items: [["stater_turkey", 0.5], ["vons_broth", 2], ["stater_celery", 1], ["vons_onion", 0.5], ["vons_zuke", 1], ["vons_rotel", 1], ["vons_spinach", 1]],
+    pantry: ["Olive oil", "Fresh garlic", "Italian seasoning", "Bay leaf"],
+    note: "Uses the leftover half of the turkey breast from the roast dinner.",
     steps: [
-      "Rub the chops with 1 tbsp Dijon, 1 tsp garlic powder, 1 tsp paprika, salt and pepper.",
-      "Sear in an oiled skillet over medium-high, 4–5 min per side, until 145°F. Rest 5 min.",
-      "Microwave the cauliflower, then mash with 1 tbsp butter, salt and pepper.",
-      "Microwave the green beans and serve everything together."
+      "In a large pot, cook 1 diced onion, 4 sliced celery stalks and 3 minced garlic cloves in 1 tbsp oil over medium, 5 min.",
+      "Add both cartons of broth, the Rotel, 2 tsp Italian seasoning and a bay leaf. Bring to a boil.",
+      "Add the diced zucchini and frozen spinach; simmer 10 min.",
+      "Stir in about 2 lb shredded turkey, heat through 3 min, and season with salt and pepper."
     ]
   },
   {
-    id: "fish", name: "Lemon paprika baked fish with roasted peppers",
-    blurb: "Mild white fish and sweet peppers on one pan, with a side salad.",
-    time: "25 min", protein: "~40 g", carbs: "~9 g",
-    items: [["stater_fish", 2], ["stater_pep", 1], ["stater_salad", 1], ["any_lemon", 1]],
-    pantry: ["Paprika", "Garlic powder", "Olive oil"],
+    id: "frittata", name: "Spinach & mozzarella frittata with side salad",
+    blurb: "The cheapest dinner this week. Cottage cheese makes it fluffy and adds protein.",
+    time: "35 min", protein: "~40 g", carbs: "~7 g",
+    items: [["vons_eggs", 1], ["any_cottage", 1], ["vons_spinach", 2], ["vons_mozz", 1], ["vons_onion", 0.5], ["stater_salad", 1]],
+    pantry: ["Olive oil", "Garlic powder", "Black pepper"],
     steps: [
-      "Heat oven to 425°F. Slice the peppers, toss with oil and salt, and roast for 10 min.",
-      "Push the peppers to the side. Add the fish, brush with oil, and season with paprika, garlic powder and salt. Lay lemon slices on top.",
-      "Roast 10–12 min, until the fish flakes easily. Serve with the salad blend."
+      "Heat oven to 375°F. Thaw the spinach in the microwave and squeeze it dry.",
+      "In an oven-safe 12-inch skillet, soften ½ diced onion in 1 tbsp oil for 4 min. Stir in the spinach.",
+      "Whisk 12 eggs with the cottage cheese, 1 tsp garlic powder, ½ tsp salt and pepper. Pour over the vegetables, top with the mozzarella.",
+      "Cook on the stove 3 min until the edges set, then bake 15–18 min until the center is firm. Serve wedges with the salad."
     ]
   }
 ];
@@ -338,13 +371,20 @@ const MEALS = [
 
 /* ---------- state ---------- */
 const KEY = "mpt-" + WEEK;
-let state = { picks: [], checks: {}, addons: [], open: [] };
+let state = { picks: [], checks: {}, addons: [], open: [], fewer: true };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) state = Object.assign(state, s); } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
 const money = n => "$" + n.toFixed(2);
 const fmtQty = n => (Math.round(n * 100) / 100).toString().replace(/\.0+$/, "");
-function lineCost(id, qty) { return ITEMS[id].price * qty; }
+// What an item costs at a given store: its own source, an alt, or null if that store doesn't carry it.
+function offer(id, st) {
+  const it = ITEMS[id];
+  if (st === it.store) return { price: it.price, deal: it.deal, est: it.est, name: it.name };
+  const a = (it.alts || []).find(x => x.store === st);
+  return a ? { price: a.price, deal: a.deal, est: a.est, name: a.name || it.name } : null;
+}
+function lineCost(id, qty, st) { return offer(id, st || ITEMS[id].store).price * qty; }
 function mealCost(m) { return m.items.filter(x => !x[2]).reduce((s, [id, q]) => s + lineCost(id, q), 0); }
 function mealStores(m) { return STORE_ORDER.filter(st => st !== "any" && m.items.some(([id]) => ITEMS[id].store === st)); }
 
@@ -416,19 +456,67 @@ function buildList() {
   return agg;
 }
 
+// Which store each listed item is bought at. Starts at the cheapest source; with "Fewer stops" on, repeatedly drops
+// the store whose items are all carried by other stores already on the trip, if the extra cost is within SWAP_LIMIT.
+function assignStores(agg) {
+  const ids = Object.keys(agg), pick = {};
+  ids.forEach(id => { pick[id] = ITEMS[id].store; });
+  if (!state.fewer) return pick;
+  const cost = (id, st) => lineCost(id, agg[id].q, st);
+  for (;;) {
+    const active = STORE_ORDER.filter(st => st !== "any" && ids.some(id => pick[id] === st));
+    if (active.length < 2) break;
+    let best = null;
+    active.forEach(st => {
+      const to = {};
+      let extra = 0, ok = true;
+      ids.filter(id => pick[id] === st).forEach(id => {
+        let bs = null, bc = Infinity;
+        active.forEach(o => {
+          if (o === st || !offer(id, o)) return;
+          const c = cost(id, o); if (c < bc) { bc = c; bs = o; }
+        });
+        if (bs === null) ok = false; else { to[id] = bs; extra += bc - cost(id, st); }
+      });
+      if (ok && extra <= SWAP_LIMIT + 1e-9 && (!best || extra < best.extra)) best = { to, extra };
+    });
+    if (!best) break;
+    Object.assign(pick, best.to);
+  }
+  return pick;
+}
+
+function renderSwapNote(agg, pick) {
+  const el = document.getElementById("swap-note"), ids = Object.keys(agg), notes = [];
+  const moved = {};
+  ids.filter(id => pick[id] !== ITEMS[id].store).forEach(id => { (moved[ITEMS[id].store] = moved[ITEMS[id].store] || []).push(id); });
+  STORE_ORDER.forEach(src => {
+    const list = moved[src]; if (!list) return;
+    const extra = list.reduce((s, id) => s + lineCost(id, agg[id].q, pick[id]) - lineCost(id, agg[id].q), 0);
+    const dest = [...new Set(list.map(id => STORES[pick[id]].name))].join(" and ");
+    notes.push(`<p>Skipped ${STORES[src].name}: ${list.length} item${list.length === 1 ? "" : "s"} moved to ${dest}, about ${money(extra)} more.</p>`);
+  });
+  el.className = notes.length ? "swap-note" : "";
+  el.innerHTML = notes.join("");
+}
+
 function renderList() {
   const agg = buildList(), body = document.getElementById("list-body");
   const ids = Object.keys(agg);
+  document.getElementById("fewer").checked = !!state.fewer;
   if (!ids.length) {
     body.innerHTML = `<div class="empty">Pick meals above and your list fills in here, sorted by store and aisle.</div>`;
     document.getElementById("list-sum").textContent = "Grouped by store, then by aisle.";
+    document.getElementById("swap-note").innerHTML = ""; document.getElementById("swap-note").className = "";
     renderBar(0); return 0;
   }
+  const pick = assignStores(agg);
+  renderSwapNote(agg, pick);
   let grand = 0, html = "";
   STORE_ORDER.forEach(st => {
-    const sids = ids.filter(id => ITEMS[id].store === st);
+    const sids = ids.filter(id => pick[id] === st);
     if (!sids.length) return;
-    const sub = sids.filter(id => !agg[id].opt).reduce((s, id) => s + lineCost(id, agg[id].q), 0);
+    const sub = sids.filter(id => !agg[id].opt).reduce((s, id) => s + lineCost(id, agg[id].q, st), 0);
     grand += sub;
     html += `<div class="store" style="--c:${STORES[st].color}">
       <div class="store-h"><h3>${STORES[st].name}</h3><span class="sub">${st === "any" ? "~" : ""}${money(sub)}</span></div>
@@ -438,12 +526,18 @@ function renderList() {
       if (!rows.length) return;
       html += `<div class="sec"><h4>${sec}</h4>`;
       rows.forEach(id => {
-        const it = ITEMS[id], a = agg[id], done = !!state.checks[id];
+        const it = ITEMS[id], a = agg[id], done = !!state.checks[id], o = offer(id, st);
         const qty = it.unit === "lb" ? `${fmtQty(a.q)} lb` : `× ${a.q}`;
+        const others = (st === it.store ? [] : [{ store: it.store, price: it.price, est: it.est }])
+          .concat((it.alts || []).filter(x => x.store !== st))
+          .map(x => `${STORES[x.store].name} ${x.est ? "~" : ""}${money(x.price * a.q)}`);
+        const alt = st !== it.store
+          ? `Cheapest: ${others[0]}${others.length > 1 ? ". Also " + others.slice(1).join(", ") : ""}`
+          : (others.length ? `Also at ${others.join(", ")}` : "");
         html += `<label class="item${done ? " done" : ""}${a.opt ? " opt" : ""}">
           <input type="checkbox" data-check="${id}" ${done ? "checked" : ""}>
-          <span><span class="nm">${it.name}</span> <span class="qty">${qty}</span><span class="for">${a.uses.join("; ")}</span></span>
-          <span class="pr">${it.est ? "~" : ""}${money(lineCost(id, a.q))}${it.deal ? `<span class="deal">${it.deal}</span>` : ""}</span>
+          <span><span class="nm">${o.name}</span> <span class="qty">${qty}</span><span class="for">${a.uses.join("; ")}</span>${alt ? `<span class="alt">${alt}</span>` : ""}</span>
+          <span class="pr">${o.est ? "~" : ""}${money(lineCost(id, a.q, st))}${o.deal ? `<span class="deal">${o.deal}</span>` : ""}</span>
         </label>`;
       });
       html += `</div>`;
@@ -496,17 +590,19 @@ document.getElementById("list-body").addEventListener("change", e => {
   state.checks[id] = e.target.checked; save();
   e.target.closest(".item").classList.toggle("done", e.target.checked);
 });
+document.getElementById("fewer").addEventListener("change", e => { state.fewer = e.target.checked; save(); renderList(); });
 document.getElementById("clear").addEventListener("click", () => { state.checks = {}; save(); renderList(); toast("All items unchecked."); });
 document.getElementById("copy").addEventListener("click", async () => {
   const agg = buildList(); const ids = Object.keys(agg);
   if (!ids.length) { toast("Pick a meal first, then copy."); return; }
+  const pick = assignStores(agg);
   let txt = "Meal Prep Thursday, " + WEEK_LABEL + "\n";
   STORE_ORDER.forEach(st => {
-    const sids = ids.filter(id => ITEMS[id].store === st); if (!sids.length) return;
+    const sids = ids.filter(id => pick[id] === st); if (!sids.length) return;
     txt += `\n${STORES[st].name}\n`;
     SECTIONS.forEach(sec => sids.filter(id => ITEMS[id].sec === sec).forEach(id => {
       const it = ITEMS[id], a = agg[id];
-      txt += `[ ] ${it.name} ${it.unit === "lb" ? fmtQty(a.q) + " lb" : "x" + a.q}${a.opt ? " (optional)" : ""}\n`;
+      txt += `[ ] ${offer(id, st).name} ${it.unit === "lb" ? fmtQty(a.q) + " lb" : "x" + a.q}${a.opt ? " (optional)" : ""}\n`;
     }));
   });
   try { await navigator.clipboard.writeText(txt); toast("List copied."); }
