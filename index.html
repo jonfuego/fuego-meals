@@ -190,15 +190,14 @@ h1{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:800;font
 
 <script>
 /* ==== DATA:START (the only block that changes each week) ==== */
-const WEEK = "2026-11-27";            // ad start date (post-Thanksgiving ads start Friday), also the saved-state key
-const WEEK_LABEL = "Week of Nov 27–Dec 1";
-const LEDE_INTRO = "Seven low-carb dinners built from the post-Thanksgiving Vons, Stater Bros. and Aldi ads. This is a short ad week: Friday Nov 27 through Tuesday Dec 1.";
+const WEEK = "2026-12-02";            // ad start date (Wednesday), also the saved-state key
+const WEEK_LABEL = "Week of Dec 2–8";
+const LEDE_INTRO = "Seven low-carb dinners built from this week’s Vons, Ralphs, Stater Bros., Sprouts, Aldi and Frazier Farms ads.";
 const FOOT_NOTES = [
-  "Sale prices come from each store’s Nov 27–Dec 1 weekly ad (Aldi’s runs Nov 25–Dec 1). Vons prices assume club card pricing. Items marked ~ aren’t on sale and are estimates, and alternate prices marked ~ are estimates too. Prices and stock vary by location.",
-  "Ralphs: only the headline deals could be read this week (Foster Farms chicken buy 1 get 1 free), so it isn’t on the list. If you’re near a Ralphs, the BOGO chicken can stand in for the Aldi chicken breasts.",
-  "Aldi: the price list online was posted alongside next week’s preview, so double-check the chicken breast price ($1.99/lb) in store.",
-  "Sprouts posts its ad as images only, and Frazier Farms hadn’t posted its new specials or any 48-hour deals yet, so neither is used this week.",
-  "Stater’s 99¢/lb chicken legs come pre-seasoned: go easy on added salt.",
+  "Sale prices come from each store’s Dec 2–8 weekly ad (Frazier Farms: Dec 1–7 weekly specials, plus the Thu–Fri Dec 3–4 48-hour deals). Vons prices assume club card pricing. Items marked ~ aren’t on sale and are estimates, and so are alternate prices marked ~. Prices and stock vary by location.",
+  "Vons carries most of the week: $1.99/lb chicken breasts, $2.99/lb pork loin chops, $5/lb petite sirloin and $7.99/lb colossal shrimp. Green Giant riced veggies are $2.49 only when you buy 4 participating items (this list uses 4). Lucerne shredded cheese is $1.99 when you buy 2.",
+  "Aldi has boneless skinless chicken thighs at $2.29/lb and spaghetti squash at 89¢/lb. Frazier Farms has wild Pacific rockfish at $7.99/lb and Italian squash and red onions at $1/lb. Frazier’s Thu–Fri shell-on shrimp ($7.99/lb) ties Vons, so the shrimp stays at Vons.",
+  "Ralphs and Stater Bros. matched but didn’t beat Vons on what these meals need (ground turkey, shrimp, avocados); they show up as alternates. Sprouts’ text ad only listed produce and a $7.99/lb rump roast, so nothing came from Sprouts.",
   "Protein and net-carb numbers are rough per-serving estimates."
 ];
 const MAX = 4;
@@ -220,137 +219,147 @@ const SECTIONS = ["Produce", "Meat & seafood", "Dairy", "Frozen", "Pantry"];
 // store/price/deal is the cheapest source. Optional alts: [{ store, price, deal | est: true, name? }] lists the same
 // item at other stores (name only if the product differs, e.g. a store brand). The list uses alts for "Fewer stops".
 const ITEMS = {
-  vons_shrimp:   { name: "Waterfront Bistro raw extra jumbo shrimp, shell-on", store: "vons", sec: "Meat & seafood", unit: "lb", price: 5.00, deal: "$5/lb" },
-  vons_salmon:   { name: "Fresh Atlantic salmon portions", store: "vons", sec: "Meat & seafood", unit: "ea", price: 4.99, deal: "$4.99 ea" },
-  vons_beef:     { name: "Signature SELECT 85% lean ground beef, 1 lb", store: "vons", sec: "Meat & seafood", unit: "ea", price: 4.99, deal: "$4.99" },
-  vons_saladkit: { name: "Taylor Farms chopped salad kit", store: "vons", sec: "Produce", unit: "ea", price: 3.00, deal: "2 for $6" },
-  vons_cheese:   { name: "Sargento shredded cheddar", store: "vons", sec: "Dairy", unit: "ea", price: 2.99, deal: "$2.99",
-                   alts: [{ store: "stater", price: 3.99, est: true }] },
-  stater_legs:   { name: "Whole seasoned chicken legs", store: "stater", sec: "Meat & seafood", unit: "lb", price: 0.99, deal: "99¢/lb" },
-  stater_asada:  { name: "Beef chuck marinated for carne asada", store: "stater", sec: "Meat & seafood", unit: "lb", price: 5.99, deal: "$5.99/lb" },
-  stater_catfish:{ name: "Catfish fillets", store: "stater", sec: "Meat & seafood", unit: "lb", price: 6.99, deal: "$6.99/lb" },
-  stater_avo:    { name: "Medium Hass avocados", store: "stater", sec: "Produce", unit: "ea", price: 0.99, deal: "99¢ ea",
-                   alts: [{ store: "vons", price: 0.99, deal: "99¢ ea" }] },
-  stater_broc:   { name: "Taylor Farms frozen broccoli, 10–12 oz", store: "stater", sec: "Frozen", unit: "ea", price: 1.99, deal: "$1.99",
-                   alts: [{ store: "vons", price: 2.49, est: true, name: "Frozen broccoli steam bag" }] },
-  stater_gb:     { name: "Taylor Farms frozen green beans, 10–12 oz", store: "stater", sec: "Frozen", unit: "ea", price: 1.99, deal: "$1.99",
-                   alts: [{ store: "vons", price: 2.49, est: true, name: "Frozen green beans steam bag" }] },
-  stater_cauli:  { name: "Taylor Farms frozen cauliflower, 10–12 oz", store: "stater", sec: "Frozen", unit: "ea", price: 1.99, deal: "$1.99",
-                   alts: [{ store: "vons", price: 2.49, est: true, name: "Frozen cauliflower steam bag" }] },
-  aldi_breast:   { name: "Fresh family pack chicken breasts", store: "aldi", sec: "Meat & seafood", unit: "lb", price: 1.99, deal: "$1.99/lb",
-                   alts: [{ store: "vons", price: 3.99, est: true }, { store: "stater", price: 3.49, est: true }] },
-  aldi_cuke:     { name: "Mini cucumbers, 16 oz", store: "aldi", sec: "Produce", unit: "ea", price: 1.69, deal: "$1.69",
-                   alts: [{ store: "vons", price: 3.49, est: true }, { store: "stater", price: 2.99, est: true }] },
-  aldi_tom:      { name: "Cherub grape tomatoes, 10 oz", store: "aldi", sec: "Produce", unit: "ea", price: 1.99, deal: "$1.99",
-                   alts: [{ store: "vons", price: 3.49, est: true }, { store: "stater", price: 2.99, est: true }] },
-  aldi_lemon:    { name: "Seedless lemons, 1 lb bag", store: "aldi", sec: "Produce", unit: "ea", price: 1.99, deal: "$1.99",
-                   alts: [{ store: "vons", price: 3.00, est: true, name: "Lemons (4)" }, { store: "stater", price: 3.00, est: true, name: "Lemons (4)" }] },
-  any_caulirice: { name: "Frozen riced cauliflower, 12 oz", store: "any", sec: "Frozen", unit: "ea", price: 2.99, est: true },
-  any_onion:     { name: "Yellow onions", store: "any", sec: "Produce", unit: "lb", price: 1.29, est: true },
-  any_pep:       { name: "Bell peppers", store: "any", sec: "Produce", unit: "ea", price: 1.25, est: true },
+  vons_breast:   { name: "Boneless skinless chicken breasts, bulk", store: "vons", sec: "Meat & seafood", unit: "lb", price: 1.99, deal: "$1.99/lb" },
+  vons_chops:    { name: "Pork loin chops", store: "vons", sec: "Meat & seafood", unit: "lb", price: 2.99, deal: "$2.99/lb",
+                   alts: [{ store: "frazier", price: 3.49, deal: "$3.49/lb", name: "Center cut pork chops, family pack" }] },
+  vons_shrimp:   { name: "Colossal raw shrimp", store: "vons", sec: "Meat & seafood", unit: "lb", price: 7.99, deal: "$7.99/lb",
+                   alts: [{ store: "ralphs", price: 7.99, deal: "$7.99/lb", name: "Kroger peeled & deveined raw shrimp, 31–40 ct" },
+                          { store: "frazier", price: 7.99, deal: "$7.99/lb (Thu–Fri only)", name: "Shell-on shrimp, 16/20 ct" },
+                          { store: "stater", price: 8.99, deal: "$8.99 / 16 oz bag", name: "Stater Bros. raw peeled shrimp, 71–90 ct" }] },
+  vons_sirloin:  { name: "Petite sirloin steak, boneless", store: "vons", sec: "Meat & seafood", unit: "lb", price: 5.00, deal: "$5.00/lb" },
+  vons_turkey:   { name: "Jennie-O 93% lean ground turkey, 16 oz", store: "vons", sec: "Meat & seafood", unit: "ea", price: 3.99, deal: "$3.99 with coupon",
+                   alts: [{ store: "ralphs", price: 3.99, deal: "$3.99" }, { store: "stater", price: 4.99, deal: "$4.99", name: "Stater Bros. 93% lean ground turkey, 16 oz" }] },
+  vons_onion:    { name: "Brown or white onions", store: "vons", sec: "Produce", unit: "lb", price: 0.99, deal: "$0.99/lb",
+                   alts: [{ store: "ralphs", price: 1.49, deal: "$1.49/lb", name: "White onions" }] },
+  vons_pepper:   { name: "Green bell peppers", store: "vons", sec: "Produce", unit: "ea", price: 0.99, deal: "99¢ ea" },
+  vons_avo:      { name: "Medium Hass avocados", store: "vons", sec: "Produce", unit: "ea", price: 0.99, deal: "99¢ ea",
+                   alts: [{ store: "stater", price: 0.99, deal: "99¢ ea" }] },
+  vons_broc:     { name: "Broccoli crowns", store: "vons", sec: "Produce", unit: "lb", price: 2.49, deal: "$2.49/lb",
+                   alts: [{ store: "frazier", price: 3.00, deal: "$3.00/lb", name: "Organic broccoli" }] },
+  vons_cauli:    { name: "Cauliflower", store: "vons", sec: "Produce", unit: "lb", price: 2.49, deal: "$2.49/lb" },
+  vons_salad:    { name: "Fresh Express salad blend", store: "vons", sec: "Produce", unit: "ea", price: 2.50, deal: "2 for $5",
+                   alts: [{ store: "ralphs", price: 2.99, deal: "$2.99", name: "Dole or Taylor Farms salad kit" }] },
+  vons_riced:    { name: "Green Giant riced veggies (cauliflower), frozen", store: "vons", sec: "Frozen", unit: "ea", price: 2.49, deal: "$2.49 when you buy 4" },
+  vons_cheese:   { name: "Lucerne shredded cheese", store: "vons", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99 when you buy 2",
+                   alts: [{ store: "ralphs", price: 3.99, deal: "$3.99", name: "Kroger shredded cheese, 12–16 oz" }] },
+  aldi_thighs:   { name: "Boneless skinless chicken thighs, family pack", store: "aldi", sec: "Meat & seafood", unit: "lb", price: 2.29, deal: "$2.29/lb",
+                   alts: [{ store: "vons", price: 4.49, est: true }] },
+  aldi_spag:     { name: "Spaghetti squash", store: "aldi", sec: "Produce", unit: "lb", price: 0.89, deal: "89¢/lb",
+                   alts: [{ store: "vons", price: 1.79, est: true }] },
+  frazier_fish:  { name: "Wild Pacific rockfish fillets", store: "frazier", sec: "Meat & seafood", unit: "lb", price: 7.99, deal: "$7.99/lb",
+                   alts: [{ store: "vons", price: 9.99, est: true, name: "White fish fillets (cod or tilapia)" }] },
+  frazier_zuc:   { name: "Italian squash (zucchini)", store: "frazier", sec: "Produce", unit: "lb", price: 1.00, deal: "$1.00/lb",
+                   alts: [{ store: "aldi", price: 1.39, deal: "$1.39/lb", name: "Zucchini" }, { store: "vons", price: 1.79, deal: "$1.79/lb", name: "Italian or yellow squash" }] },
+  frazier_red:   { name: "Red onions", store: "frazier", sec: "Produce", unit: "lb", price: 1.00, deal: "$1.00/lb",
+                   alts: [{ store: "vons", price: 0.99, deal: "$0.99/lb", name: "Brown or white onions" }] },
+  any_lemon:     { name: "Lemons", store: "any", sec: "Produce", unit: "ea", price: 0.75, est: true },
   any_lime:      { name: "Limes", store: "any", sec: "Produce", unit: "ea", price: 0.50, est: true },
-  any_romaine:   { name: "Romaine hearts, 3 pack", store: "any", sec: "Produce", unit: "ea", price: 3.49, est: true },
-  any_feta:      { name: "Crumbled feta, 4–6 oz", store: "any", sec: "Dairy", unit: "ea", price: 3.49, est: true },
+  any_salsa:     { name: "Salsa, 16 oz jar (no sugar added)", store: "any", sec: "Pantry", unit: "ea", price: 3.49, est: true },
   // add-ons
-  add_eggs:      { name: "Lucerne cage-free large eggs, dozen", store: "vons", sec: "Dairy", unit: "ea", price: 1.99, deal: "$1.99" },
-  add_tuna:      { name: "Stater Bros. chunk light tuna in water, 5 oz", store: "stater", sec: "Pantry", unit: "ea", price: 0.99, deal: "99¢ ea" }
+  add_tuna:      { name: "Bumble Bee tuna pouches", store: "vons", sec: "Pantry", unit: "ea", price: 0.99, deal: "99¢ when you buy 4" },
+  add_flip:      { name: "Chobani 20g protein Flip yogurt", store: "vons", sec: "Dairy", unit: "ea", price: 2.50, deal: "2 for $5" },
+  add_cottage:   { name: "Daisy cottage cheese, 16 oz", store: "stater", sec: "Dairy", unit: "ea", price: 3.49, deal: "$3.49",
+                   alts: [{ store: "vons", price: 3.99, est: true, name: "Lucerne cottage cheese, 16 oz" }] },
+  add_eggs:      { name: "Kroger cage-free large eggs, 18 ct", store: "ralphs", sec: "Dairy", unit: "ea", price: 1.77, deal: "$1.77 with digital coupon",
+                   alts: [{ store: "vons", price: 5.99, est: true, name: "Lucerne large eggs, 18 ct" }] }
 };
 
 const ADDONS = [
-  { id: "add_eggs", qty: 1 },
-  { id: "add_tuna", qty: 4 }
+  { id: "add_tuna", qty: 4 },
+  { id: "add_flip", qty: 2 },
+  { id: "add_cottage", qty: 1 },
+  { id: "add_eggs", qty: 1 }
 ];
 
 const MEALS = [
   {
-    id: "legs", name: "Sheet-pan chicken legs with broccoli & onions",
-    blurb: "The cheapest meal on the list. Skinless chicken legs roasted on one pan with broccoli and onion.",
-    time: "45 min", protein: "~36 g", carbs: "~8 g",
-    items: [["stater_legs", 4], ["stater_broc", 2], ["any_onion", 1], ["aldi_lemon", 0.25]],
-    pantry: ["Olive oil", "Garlic powder", "Smoked paprika"],
-    note: "The legs come pre-seasoned, so skip extra salt.",
+    id: "thighs", name: "Lemon garlic chicken thighs over spaghetti squash",
+    blurb: "Sheet-pan thighs and onions while the squash steams in the microwave. Aldi has both on sale.",
+    time: "40 min", protein: "~36 g", carbs: "~12 g",
+    items: [["aldi_thighs", 2.5], ["aldi_spag", 3], ["vons_onion", 0.75], ["any_lemon", 2]],
+    pantry: ["Olive oil", "Fresh garlic", "Italian seasoning", "Grated Parmesan (optional)"],
     steps: [
-      "Heat oven to 425°F. Pull the skin off the chicken legs (a paper towel helps you grip).",
-      "Toss the legs and onion wedges with 1 tbsp olive oil, 1 tsp garlic powder and 1 tsp smoked paprika. Spread on a sheet pan and roast 25 min.",
-      "Add the frozen broccoli to the pan, toss with 1 tbsp oil, and roast 15–20 min more, until the chicken reaches 175°F.",
-      "Squeeze a lemon over everything before serving."
+      "Heat oven to 425°F. Toss the thighs and 1 onion cut in wedges with 2 tbsp olive oil, 3 minced garlic cloves, 2 tsp Italian seasoning, zest of 1 lemon, salt and pepper. Roast on a sheet pan 25–30 min, until 175°F.",
+      "Meanwhile, halve the squash lengthwise and scoop out the seeds. Microwave cut-side down in a dish with ½ inch of water for 12–15 min, until a fork slides in easily.",
+      "Scrape the squash into strands with a fork and toss with the pan juices and a pinch of salt.",
+      "Serve the chicken and onions over the squash with the lemons squeezed over and a little Parmesan if you like."
     ]
   },
   {
-    id: "shrimp", name: "Garlic shrimp & pepper stir-fry over cauliflower rice",
-    blurb: "Big shell-on shrimp at $5/lb. Peel while the cauliflower rice microwaves.",
-    time: "25 min", protein: "~35 g", carbs: "~10 g",
-    items: [["vons_shrimp", 2], ["stater_broc", 1], ["any_pep", 1], ["any_caulirice", 2]],
+    id: "fajitas", name: "Chicken fajita bowls over cauliflower rice",
+    blurb: "Lean breast meat, charred peppers and onions, avocado and lime. All Vons.",
+    time: "25 min", protein: "~40 g", carbs: "~12 g",
+    items: [["vons_breast", 2], ["vons_pepper", 3], ["vons_onion", 0.75], ["vons_riced", 2], ["vons_avo", 2], ["any_lime", 2]],
+    pantry: ["Chili powder", "Ground cumin", "Garlic powder", "Olive oil"],
+    steps: [
+      "Slice the chicken into thin strips and toss with 2 tsp chili powder, 1 tsp cumin, 1 tsp garlic powder and salt.",
+      "Sear the sliced peppers and onion in 1 tbsp oil over high heat 5–6 min, until charred at the edges. Move to a plate.",
+      "Cook the chicken in the same pan 6–7 min, until no longer pink (165°F). Return the vegetables and squeeze 1 lime over.",
+      "Microwave the riced veggies per the bag. Build bowls with sliced avocado and lime wedges."
+    ]
+  },
+  {
+    id: "turkey", name: "Turkey taco salad bowls",
+    blurb: "Seasoned 93% lean turkey over greens with salsa, avocado and a little cheese.",
+    time: "20 min", protein: "~34 g", carbs: "~8 g",
+    items: [["vons_turkey", 2], ["vons_salad", 2], ["vons_avo", 2], ["vons_cheese", 1], ["any_salsa", 1], ["vons_onion", 0.25]],
+    pantry: ["Chili powder", "Ground cumin", "Garlic powder"],
+    steps: [
+      "Brown 2 lb ground turkey with ½ diced onion in a large skillet over medium-high, about 8 min.",
+      "Stir in 1 tbsp chili powder, 1 tsp cumin, 1 tsp garlic powder, salt and ½ cup of the salsa. Simmer 3–4 min.",
+      "Build bowls: salad blend, turkey, sliced avocado, a small handful of cheese and more salsa on top."
+    ]
+  },
+  {
+    id: "shrimp", name: "Garlic shrimp & broccoli over cauliflower rice",
+    blurb: "Fastest dinner of the week, about 15 minutes of cooking.",
+    time: "20 min", protein: "~35 g", carbs: "~10 g",
+    items: [["vons_shrimp", 2], ["vons_broc", 1.5], ["vons_riced", 2], ["any_lemon", 1]],
     pantry: ["Soy sauce", "Fresh garlic", "Ground ginger", "Olive oil", "Red pepper flakes"],
     steps: [
-      "Thaw the shrimp if frozen (colander under cold running water, about 5 min). Peel, devein and pat dry.",
-      "Microwave the broccoli and cauliflower rice per the bag directions. Slice the pepper into strips.",
-      "Heat 1 tbsp oil over high heat. Cook the pepper 2 min, then add shrimp, 3 minced garlic cloves and 1 tsp ginger; cook 2 min per side until pink.",
-      "Toss in the broccoli and 3 tbsp soy sauce for 1 min. Serve over cauliflower rice with red pepper flakes if you like."
+      "Peel the shrimp if needed and pat dry. Cut the broccoli into small florets.",
+      "Stir-fry the broccoli in 1 tbsp oil with 2 tbsp water over high heat, 4 min. Move to a plate. Microwave the riced veggies per the bag.",
+      "Add 1 tbsp oil, the shrimp, 3 minced garlic cloves and 1 tsp ginger; cook 2 min per side until pink.",
+      "Toss in the broccoli, 3 tbsp soy sauce and a squeeze of lemon. Serve over the cauliflower rice with pepper flakes if you like."
     ]
   },
   {
-    id: "salmon", name: "Lemon garlic salmon with green beans",
-    blurb: "One sheet pan, 20 minutes. Salmon portions and green beans with a chopped salad kit on the side.",
-    time: "20 min", protein: "~34 g", carbs: "~9 g",
-    items: [["vons_salmon", 4], ["stater_gb", 2], ["aldi_lemon", 0.5], ["vons_saladkit", 1]],
-    pantry: ["Olive oil", "Fresh garlic", "Dried dill or Italian seasoning"],
+    id: "pork", name: "Dijon pork chops with cauliflower mash",
+    blurb: "Seared chops, buttery cauliflower mash and a side salad.",
+    time: "30 min", protein: "~36 g", carbs: "~8 g",
+    items: [["vons_chops", 2.5], ["vons_cauli", 2], ["vons_salad", 1]],
+    pantry: ["Dijon mustard", "Garlic powder", "Paprika", "Butter", "Olive oil"],
     steps: [
-      "Heat oven to 425°F. Toss the frozen green beans with 1 tbsp oil and salt on a sheet pan; roast 8 min.",
-      "Push the beans aside. Add the salmon, brush with 1 tbsp oil mixed with 2 minced garlic cloves, 1 tsp dill, salt and pepper. Top with lemon slices.",
-      "Roast 10–12 min, until the salmon flakes (125–130°F in the thickest part).",
-      "Serve with the salad kit, using about half its dressing to keep it light."
+      "Cut the cauliflower into florets and microwave covered with 3 tbsp water for 10–12 min, until very soft. Drain and mash with 1 tbsp butter, salt and pepper.",
+      "Rub the chops with 1 tbsp Dijon, 1 tsp garlic powder, 1 tsp paprika, salt and pepper.",
+      "Sear in an oiled skillet over medium-high, 4–5 min per side, until 145°F. Rest 5 min.",
+      "Serve with the mash and the salad."
     ]
   },
   {
-    id: "asada", name: "Carne asada bowls with peppers & avocado",
-    blurb: "Pre-marinated chuck from Stater, seared hot and sliced thin over romaine with peppers and avocado.",
-    time: "25 min", protein: "~38 g", carbs: "~9 g",
-    items: [["stater_asada", 2], ["any_pep", 2], ["any_onion", 0.5], ["stater_avo", 2], ["any_lime", 2], ["any_romaine", 1]],
-    pantry: ["Olive oil", "Salsa or hot sauce"],
+    id: "steak", name: "Sirloin steak with roasted zucchini & red onion",
+    blurb: "Seared petite sirloin, sliced thin, with sheet-pan zucchini and a salad.",
+    time: "30 min", protein: "~38 g", carbs: "~8 g",
+    items: [["vons_sirloin", 2], ["frazier_zuc", 1.5], ["frazier_red", 0.5], ["vons_salad", 1]],
+    pantry: ["Olive oil", "Garlic powder", "Salt and pepper", "Butter"],
+    note: "Zucchini and red onion are $1/lb at Frazier; with Fewer stops on they move to Vons or Aldi if you skip Frazier.",
     steps: [
-      "Slice the peppers and onion into strips. Sear in 1 tbsp oil in a large skillet over high heat, 5–6 min, until charred at the edges. Move to a plate.",
-      "Pat the meat dry and trim any big pieces of fat. Sear in the same hot pan 3–4 min per side (work in batches). Rest 5 min, then slice thin across the grain.",
-      "Build bowls: chopped romaine, steak, peppers and onions, sliced avocado, a squeeze of lime and salsa."
+      "Heat oven to 425°F. Cut the zucchini into half-moons and the red onion into wedges; toss with 1 tbsp oil and salt and roast 18–20 min.",
+      "Pat the steaks dry and season with salt, pepper and 1 tsp garlic powder. Let sit while the oven works.",
+      "Sear in a hot oiled skillet 3–4 min per side for medium (135°F). Add 1 tbsp butter in the last minute and spoon it over. Rest 5 min.",
+      "Slice thin across the grain and serve with the vegetables and salad."
     ]
   },
   {
-    id: "burger", name: "Cheeseburger bowls",
-    blurb: "Everything you like about a burger, minus the bun: seasoned beef, cheddar, tomatoes and pickles over romaine.",
-    time: "20 min", protein: "~33 g", carbs: "~7 g",
-    items: [["vons_beef", 2], ["any_romaine", 1], ["aldi_tom", 1], ["any_onion", 0.5], ["vons_cheese", 1]],
-    pantry: ["Dill pickles", "Light mayo", "Yellow mustard", "Garlic powder", "Onion powder"],
+    id: "fish", name: "Lemon paprika rockfish with Italian squash",
+    blurb: "Mild wild white fish and squash on one pan. The leanest meal of the week.",
+    time: "25 min", protein: "~38 g", carbs: "~8 g",
+    items: [["frazier_fish", 2], ["frazier_zuc", 1.5], ["frazier_red", 0.5], ["any_lemon", 1]],
+    pantry: ["Paprika", "Garlic powder", "Olive oil"],
     steps: [
-      "Brown the 2 lb ground beef with ½ diced onion over medium-high, about 8 min. Drain off the fat.",
-      "Season with 1 tsp garlic powder, 1 tsp onion powder, salt and pepper.",
-      "Stir 3 tbsp light mayo, 1 tbsp mustard and 1 tbsp chopped pickles into a quick sauce.",
-      "Build bowls: chopped romaine, beef, halved tomatoes, cheddar, pickles and a drizzle of sauce."
-    ]
-  },
-  {
-    id: "greek", name: "Greek lemon chicken bowls",
-    blurb: "Lemony chicken breast with cucumber, tomato and feta over romaine. Most of it comes from Aldi.",
-    time: "30 min", protein: "~40 g", carbs: "~8 g",
-    items: [["aldi_breast", 2.5], ["aldi_cuke", 1], ["aldi_tom", 1], ["aldi_lemon", 0.5], ["any_feta", 1], ["any_romaine", 1]],
-    pantry: ["Olive oil", "Dried oregano", "Garlic powder", "Red wine vinegar"],
-    steps: [
-      "Slice the chicken breasts in half horizontally so they cook evenly. Toss with juice of 1 lemon, 1 tbsp oil, 2 tsp oregano, 1 tsp garlic powder, salt and pepper.",
-      "Cook in a skillet over medium-high, 5–6 min per side, until 165°F. Rest 5 min and slice.",
-      "Chop the cucumbers and halve the tomatoes. Toss with 1 tbsp oil and 1 tbsp red wine vinegar.",
-      "Build bowls: romaine, chicken, cucumber-tomato salad and feta."
-    ]
-  },
-  {
-    id: "catfish", name: "Blackened catfish with cauliflower mash",
-    blurb: "Pan-seared (not fried) catfish with a spice crust, a microwave mash and green beans.",
-    time: "25 min", protein: "~36 g", carbs: "~8 g",
-    items: [["stater_catfish", 2], ["stater_cauli", 2], ["stater_gb", 1], ["aldi_lemon", 0.25]],
-    pantry: ["Smoked paprika", "Garlic powder", "Cayenne", "Dried thyme", "Butter", "Olive oil"],
-    steps: [
-      "Mix 2 tsp smoked paprika, 1 tsp garlic powder, 1 tsp thyme, ¼ tsp cayenne and 1 tsp salt. Pat the fillets dry and coat both sides.",
-      "Microwave the cauliflower and green beans per the bag directions. Mash the cauliflower with 1 tbsp butter, salt and pepper.",
-      "Heat 1 tbsp oil in a skillet over medium-high. Cook the fish 3–4 min per side, until it flakes easily.",
-      "Serve with the mash, green beans and lemon wedges."
+      "Heat oven to 425°F. Slice the squash into half-moons and the red onion into thin wedges, toss with 1 tbsp oil and salt, and roast 10 min.",
+      "Push the vegetables to the sides. Add the fish, brush with oil, and season with 1 tsp paprika, ½ tsp garlic powder and salt. Lay lemon slices on top.",
+      "Roast 10–12 min, until the fish flakes easily. Squeeze the rest of the lemon over before serving."
     ]
   }
 ];
